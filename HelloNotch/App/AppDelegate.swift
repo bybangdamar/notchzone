@@ -4,6 +4,7 @@ import SwiftUI
 
 extension Notification.Name {
     static let notchZoneMenuBarVisibilityChanged = Notification.Name("notchZoneMenuBarVisibilityChanged")
+    static let notchMenuOrderPreviewChanged = Notification.Name("notchMenuOrderPreviewChanged")
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {

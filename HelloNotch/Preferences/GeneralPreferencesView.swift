@@ -1,60 +1,36 @@
 import Foundation
-import ServiceManagement
 import SwiftUI
 
 struct GeneralPreferencesView: View {
     @ObservedObject var settings: AppSettings
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
-    @State private var loginErrorMessage: String?
-    @State private var showOpenLoginSettingsButton = false
+    @ObservedObject private var permissions = PermissionsManager.shared
 
     var body: some View {
         Form {
             Section("Startup") {
                 Toggle("Launch at Login", isOn: Binding(
-                    get: { launchAtLogin },
-                    set: { setLaunchAtLogin($0) }
+                    get: { permissions.isLoginItemEnabled },
+                    set: { enabled in
+                        if enabled {
+                            permissions.requestLoginItem()
+                        } else {
+                            permissions.unregisterLoginItem()
+                        }
+                    }
                 ))
                 .pointerOnHover()
 
-                if let loginErrorMessage {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(loginErrorMessage)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-
-                        if showOpenLoginSettingsButton {
-                            Button {
-                                SMAppService.openSystemSettingsLoginItems()
-                            } label: {
-                                Label("Open Login Items Settings", systemImage: "arrow.up.forward.square")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 4)
-                            }
-                            .buttonStyle(HoverCapsuleButtonStyle(
-                                normalBackground: Color.accentColor.opacity(0.16),
-                                hoverBackground: Color.accentColor,
-                                normalForeground: Color.accentColor,
-                                hoverForeground: .white
-                            ))
-                            .help("Open System Settings → General → Login Items & Extensions")
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-
                 Picker("Default Tab", selection: Binding(
                     get: {
-                        settings.enabledModules.contains(settings.defaultModule)
+                        settings.visibleBarModules.contains(settings.defaultModule)
                             ? settings.defaultModule
-                            : (settings.enabledModules.first ?? .shelf)
+                            : (settings.visibleBarModules.first ?? .shelf)
                     },
                     set: { newValue in
                         settings.defaultModule = newValue
                     }
                 )) {
-                    ForEach(settings.enabledModules) { module in
+                    ForEach(settings.visibleBarModules) { module in
                         Text(module.title).tag(module)
                     }
                 }
@@ -66,7 +42,25 @@ struct GeneralPreferencesView: View {
                     }
             }
 
+            if !permissions.isLoginItemEnabled {
+                Section {
+                    PermissionCardView(kind: .loginItems, embeddedInForm: true)
+                }
+            }
+
             Section("Appearance") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker("Notch Theme", selection: $settings.notchShapeTheme) {
+                        ForEach(NotchShapeTheme.allCases) { theme in
+                            Text(theme.displayName).tag(theme)
+                        }
+                    }
+
+                    Text(settings.notchShapeTheme.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 HStack {
                     Text("Skin Mode")
                     Spacer()
@@ -103,6 +97,9 @@ struct GeneralPreferencesView: View {
 
                 Toggle("Show Border", isOn: $settings.showNotchBorder)
                     .pointerOnHover()
+            }
+
+            Section("Glow Effects") {
                 Toggle("Show Shadow Glow", isOn: $settings.showNotchShadowGlow)
                     .pointerOnHover()
 
@@ -125,7 +122,7 @@ struct GeneralPreferencesView: View {
                 }
             }
 
-            Section("Behavior") {
+            Section("Interaction") {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("Open Mode")
@@ -142,22 +139,6 @@ struct GeneralPreferencesView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Picker("Open Animation", selection: $settings.notchAnimationStyle) {
-                    ForEach(NotchAnimationStyle.allCases) { style in
-                        Text(style.displayName).tag(style)
-                    }
-                }
-
-                HStack {
-                    Text("Duration / Response")
-                        .frame(width: 140, alignment: .leading)
-                    Slider(value: $settings.notchAnimationDuration, in: 0.15...0.60, step: 0.05)
-                    Text(String(format: "%.2fs", settings.notchAnimationDuration))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .frame(width: 44, alignment: .trailing)
-                }
-
                 HStack {
                     Text("Hover Delay")
                         .frame(width: 140, alignment: .leading)
@@ -168,15 +149,6 @@ struct GeneralPreferencesView: View {
                         .frame(width: 44, alignment: .trailing)
                 }
 
-                Toggle("Auto-Hide in Fullscreen", isOn: $settings.autoHideFullscreen)
-                    .pointerOnHover()
-                VStack(alignment: .leading, spacing: 2) {
-                    Toggle("Swipe Down Gesture", isOn: $settings.swipeGestures)
-                        .pointerOnHover()
-                    Text("Swipe down inside the expanded notch to collapse it.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("Close Mode")
@@ -192,46 +164,46 @@ struct GeneralPreferencesView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle("Swipe Down Gesture", isOn: $settings.swipeGestures)
+                        .pointerOnHover()
+                    Text("Swipe down inside the expanded notch to collapse it.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Toggle("Auto-Hide in Fullscreen", isOn: $settings.autoHideFullscreen)
+                    .pointerOnHover()
+            }
+
+            Section("Animation") {
+                Picker("Open Animation", selection: $settings.notchAnimationStyle) {
+                    ForEach(NotchAnimationStyle.allCases) { style in
+                        Text(style.displayName).tag(style)
+                    }
+                }
+
+                HStack {
+                    Text("Duration / Response")
+                        .frame(width: 140, alignment: .leading)
+                    Slider(value: $settings.notchAnimationDuration, in: 0.15...0.60, step: 0.05)
+                    Text(String(format: "%.2fs", settings.notchAnimationDuration))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+            }
+            if permissions.isLoginItemEnabled {
+                Section {
+                    PermissionCardView(kind: .loginItems, embeddedInForm: true)
+                }
             }
         }
         .formStyle(.grouped)
         .padding(.horizontal, 6)
         .onAppear {
-            refreshLaunchAtLoginStatus()
-        }
-    }
-
-    private func refreshLaunchAtLoginStatus() {
-        let status = SMAppService.mainApp.status
-        launchAtLogin = status == .enabled
-        if status == .requiresApproval {
-            loginErrorMessage = "Approval is required in System Settings to run Hello Notch at login."
-            showOpenLoginSettingsButton = true
-        } else {
-            loginErrorMessage = nil
-            showOpenLoginSettingsButton = false
-        }
-    }
-
-    private func setLaunchAtLogin(_ enabled: Bool) {
-        loginErrorMessage = nil
-        showOpenLoginSettingsButton = false
-        do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-            let status = SMAppService.mainApp.status
-            launchAtLogin = status == .enabled
-            if status == .requiresApproval {
-                loginErrorMessage = "Approval is required in System Settings to run Hello Notch at login."
-                showOpenLoginSettingsButton = true
-            }
-        } catch {
-            launchAtLogin = SMAppService.mainApp.status == .enabled
-            loginErrorMessage = "Could not update Launch at Login. Move Hello Notch to Applications and allow it in Login Items."
-            showOpenLoginSettingsButton = true
+            permissions.refresh()
         }
     }
 }

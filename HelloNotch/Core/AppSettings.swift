@@ -12,6 +12,7 @@ final class AppSettings: ObservableObject {
 
     // MARK: - Appearance
     @AppStorage("skinMode") var skinMode: SkinMode = .darkSolid
+    @AppStorage("notchShapeTheme") var notchShapeTheme: NotchShapeTheme = .cupertinoClassic
     @AppStorage("notchHeightLevel") var notchHeightLevel: Int = 3
 
     /// Base expanded notch size (width auto-expands dynamically to fit enabled modules).
@@ -50,6 +51,7 @@ final class AppSettings: ObservableObject {
 
     // MARK: - Module Order
     @AppStorage("moduleOrderRaw") var moduleOrderRaw: String = NotchModule.defaultOrder.map(\.rawValue).joined(separator: ",")
+    @AppStorage("hiddenBarModulesRaw") var hiddenBarModulesRaw: String = ""
     @AppStorage("leftMenuCount") var leftMenuCount: Int = 5
 
     // MARK: - Shelf (always enabled)
@@ -171,6 +173,42 @@ final class AppSettings: ObservableObject {
 
     var enabledModules: [NotchModule] {
         orderedModules.filter { isEnabled($0) }
+    }
+
+    var hiddenBarModules: Set<NotchModule> {
+        let ids = hiddenBarModulesRaw
+            .split(separator: ",")
+            .map { String($0).trimmingCharacters(in: .whitespaces) }
+        return Set(ids.compactMap { NotchModule(rawValue: $0) })
+    }
+
+    func isShownInNotchBar(_ module: NotchModule) -> Bool {
+        !hiddenBarModules.contains(module)
+    }
+
+    func setShownInNotchBar(_ module: NotchModule, _ shown: Bool) {
+        var current = hiddenBarModules
+        if shown {
+            current.remove(module)
+        } else {
+            // Ensure at least one enabled module stays visible in the notch bar.
+            let remainingVisible = enabledModules.filter { $0 != module && !current.contains($0) }
+            guard !remainingVisible.isEmpty else { return }
+            current.insert(module)
+        }
+        hiddenBarModulesRaw = current.map(\.rawValue).sorted().joined(separator: ",")
+    }
+
+    var visibleBarModules: [NotchModule] {
+        let visible = enabledModules.filter { isShownInNotchBar($0) }
+        return visible.isEmpty ? enabledModules : visible
+    }
+
+    /// Count of visible modules belonging to the left side, preventing right-side modules from being pulled across the notch when a left-side module is hidden.
+    var visibleLeftCount: Int {
+        let leftAssigned = leftSideModules(from: orderedModules)
+        let visibleLeft = leftAssigned.filter { isEnabled($0) && isShownInNotchBar($0) }
+        return visibleLeft.count
     }
 
     func isEnabled(_ module: NotchModule) -> Bool {

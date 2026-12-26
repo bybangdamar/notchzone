@@ -267,9 +267,21 @@ struct NotchShellView: View {
 
     @State private var isShellDropTargeted = false
     @State private var isGlowPulsing = false
-    @State private var isPreviewingGlow = false
+    @State private var previewGlowColorOverride: Color?
     @State private var glowPreviewTask: Task<Void, Never>?
+    @State private var highlightedBarModule: NotchModule?
+    @State private var tempVisibleBarModule: NotchModule?
+    @State private var isHidingTempModule = false
+    @State private var showingBarModule: NotchModule?
+    @State private var isEnteringShowingModule = false
+    @State private var barTransitionTask: Task<Void, Never>?
     @State private var glowAutoDismissTask: Task<Void, Never>?
+
+    private var effectiveLeftCount: Int {
+        settings.leftSideModules(from: settings.orderedModules)
+            .filter { enabledModules.contains($0) }
+            .count
+    }
 
     private var expandedSize: CGSize {
         let base = AppSettings.defaultExpandedSize
@@ -277,7 +289,7 @@ struct NotchShellView: View {
         if state.metrics.hasPhysicalNotch {
             let layout = NotchLayout.computeWingLayout(
                 enabledModules: enabledModules,
-                preferredLeftCount: settings.leftMenuCount,
+                preferredLeftCount: effectiveLeftCount,
                 physicalNotchWidth: state.metrics.collapsedSize.width,
                 minimumExpandedWidth: base.width,
                 screenWidth: state.metrics.screenFrame.width
@@ -489,7 +501,7 @@ struct NotchShellView: View {
         if state.metrics.hasPhysicalNotch {
             let layout = NotchLayout.computeWingLayout(
                 enabledModules: enabledModules,
-                preferredLeftCount: settings.leftMenuCount,
+                preferredLeftCount: effectiveLeftCount,
                 physicalNotchWidth: state.metrics.collapsedSize.width,
                 minimumExpandedWidth: base.width,
                 screenWidth: state.metrics.screenFrame.width
@@ -523,10 +535,16 @@ struct NotchShellView: View {
     }
 
     private var topPadding: CGFloat {
-        state.metrics.hasPhysicalNotch ? 0 : NotchMetrics.fallbackTopMargin
+        if settings.notchShapeTheme == .obsidianCapsule {
+            return NotchMetrics.fallbackTopMargin
+        }
+        return state.metrics.hasPhysicalNotch ? 0 : NotchMetrics.fallbackTopMargin
     }
 
     private var topCornerRadius: CGFloat {
+        if settings.notchShapeTheme == .obsidianCapsule {
+            return (state.isExpanded || state.isPeeking || state.isPlayingHelloIntro) ? 18 : currentSize.height / 2
+        }
         if state.metrics.hasPhysicalNotch {
             return 0
         }
@@ -534,6 +552,9 @@ struct NotchShellView: View {
     }
 
     private var bottomCornerRadius: CGFloat {
+        if settings.notchShapeTheme == .obsidianCapsule {
+            return (state.isExpanded || state.isPeeking || state.isPlayingHelloIntro) ? 22 : currentSize.height / 2
+        }
         if state.isExpanded {
             return 22
         }
@@ -548,7 +569,19 @@ struct NotchShellView: View {
 
     private var concaveTopEarRadius: CGFloat {
         guard state.metrics.hasPhysicalNotch else { return 0 }
-        return (state.isExpanded || state.isPeeking || state.isPlayingHelloIntro) ? 16 : 8
+        let isOpen = state.isExpanded || state.isPeeking || state.isPlayingHelloIntro
+        switch settings.notchShapeTheme {
+        case .obsidianCapsule:
+            return 0
+        case .stealthMicro:
+            return 6
+        case .cupertinoClassic:
+            return isOpen ? 16 : 8
+        }
+    }
+
+    private var shouldMaskTopGlowEdge: Bool {
+        state.metrics.hasPhysicalNotch && settings.notchShapeTheme != .obsidianCapsule
     }
 
     private enum ShellPhase: Equatable {
@@ -566,7 +599,12 @@ struct NotchShellView: View {
     }
 
     private var enabledModules: [NotchModule] {
-        settings.enabledModules
+        guard let temp = tempVisibleBarModule,
+              settings.isEnabled(temp),
+              !settings.visibleBarModules.contains(temp) else {
+            return settings.visibleBarModules
+        }
+        return settings.orderedModules.filter { settings.isEnabled($0) && (settings.isShownInNotchBar($0) || $0 == temp) }
     }
 
     var body: some View {
@@ -660,7 +698,7 @@ struct NotchShellView: View {
                     OrbitGlowBorderStrokeView(
                         shape: shape,
                         color: activeGlowBaseColor,
-                        maskTopEdge: state.metrics.hasPhysicalNotch
+                        maskTopEdge: shouldMaskTopGlowEdge
                     )
                 }
             }
@@ -679,6 +717,7 @@ struct NotchShellView: View {
                 value: shellPhase
             )
             .animation(.spring(response: 0.3, dampingFraction: 0.85), value: settings.notchHeightLevel)
+            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: settings.notchShapeTheme)
             .animation(.spring(response: 0.32, dampingFraction: 0.82), value: enabledModules.count)
             .animation(.spring(response: 0.32, dampingFraction: 0.82), value: settings.leftMenuCount)
             .animation(.easeInOut(duration: 0.25), value: timersStore.isAnyTimerRunning)
@@ -730,6 +769,31 @@ struct NotchShellView: View {
             }
             .onChange(of: settings.globalMaxGlowMinutes) { _, _ in updateGlowAutoDismiss(isActive: isModuleAlertGlowActive) }
             .onChange(of: settings.glowAnimationStyle) { _, _ in triggerGlowPreview() }
+            .onChange(of: settings.notchShapeTheme) { _, _ in triggerGlowPreview() }
+            .onChange(of: settings.timersPomodoroGlowColor) { _, newValue in
+                triggerModuleGlowPreview(module: .timers, color: newValue.color, timerMode: .pomodoro)
+            }
+            .onChange(of: settings.timersCountdownGlowColor) { _, newValue in
+                triggerModuleGlowPreview(module: .timers, color: newValue.color, timerMode: .timer)
+            }
+            .onChange(of: settings.timersStopwatchGlowColor) { _, newValue in
+                triggerModuleGlowPreview(module: .timers, color: newValue.color, timerMode: .stopwatch)
+            }
+            .onChange(of: settings.hydrationGlowColor) { _, newValue in
+                triggerModuleGlowPreview(module: .hydration, color: newValue.color)
+            }
+            .onChange(of: settings.prayerGlowColor) { _, newValue in
+                triggerModuleGlowPreview(module: .prayerTimes, color: newValue.color)
+            }
+            .onChange(of: settings.batteryLowGlowColor) { _, newValue in
+                triggerModuleGlowPreview(module: .battery, color: newValue.color)
+            }
+            .onChange(of: settings.batteryFullGlowColor) { _, newValue in
+                triggerModuleGlowPreview(module: .battery, color: newValue.color)
+            }
+            .onChange(of: settings.caffeineGlowColor) { _, newValue in
+                triggerModuleGlowPreview(module: .caffeine, color: newValue.color)
+            }
             .onChange(of: state.isExpanded) { _, _ in
                 syncMirrorLifecycle()
                 syncTeleprompterLifecycle()
@@ -755,9 +819,27 @@ struct NotchShellView: View {
                 ensureActiveModuleEnabled()
             }
             .onChange(of: settings.enablePrayerTimes) { _, _ in ensureActiveModuleEnabled() }
+            .onChange(of: settings.hiddenBarModulesRaw) { oldRaw, newRaw in
+                ensureActiveModuleEnabled()
+                handleBarVisibilityChange(oldRaw: oldRaw, newRaw: newRaw)
+            }
             .onChange(of: settings.enableBattery) { _, _ in ensureActiveModuleEnabled() }
             .onChange(of: settings.enableCaffeine) { _, _ in ensureActiveModuleEnabled() }
+            .onReceive(NotificationCenter.default.publisher(for: .notchMenuOrderPreviewChanged)) { notification in
+                guard let active = notification.userInfo?["active"] as? Bool else { return }
+                handleMenuOrderPreview(active: active)
+            }
             .onDisappear(perform: cancelGlowTasks)
+    }
+
+    private func handleMenuOrderPreview(active: Bool) {
+        guard !state.isExpanded, !state.isHiddenForFullscreen, !state.isPlayingHelloIntro else { return }
+        barTransitionTask?.cancel()
+        state.cancelScheduledPeek()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+            state.isPeeking = active
+            state.isPassiveMenuPreview = active
+        }
     }
 
     private func cancelGlowTasks() {
@@ -765,18 +847,159 @@ struct NotchShellView: View {
         glowAutoDismissTask = nil
         glowPreviewTask?.cancel()
         glowPreviewTask = nil
+        barTransitionTask?.cancel()
+        barTransitionTask = nil
     }
 
-    private func triggerGlowPreview() {
+    private func glowColor(for module: NotchModule) -> Color {
+        switch module {
+        case .prayerTimes:
+            return settings.prayerGlowColor.color
+        case .hydration:
+            return settings.hydrationGlowColor.color
+        case .battery:
+            return settings.batteryFullGlowColor.color
+        case .timers:
+            return settings.timersPomodoroGlowColor.color
+        case .caffeine:
+            return settings.caffeineGlowColor.color
+        default:
+            return settings.accentColor.color
+        }
+    }
+
+    private func handleBarVisibilityChange(oldRaw: String, newRaw: String) {
+        let oldSet = Set(oldRaw.split(separator: ",").compactMap { NotchModule(rawValue: String($0)) })
+        let newSet = Set(newRaw.split(separator: ",").compactMap { NotchModule(rawValue: String($0)) })
+
+        let newlyHidden = newSet.subtracting(oldSet).first
+        let newlyShown = oldSet.subtracting(newSet).first
+
+        guard newlyHidden != nil || newlyShown != nil else { return }
+
+        barTransitionTask?.cancel()
+        isHidingTempModule = false
+
+        let canPeek = !state.isExpanded && !state.isHiddenForFullscreen && !state.isPlayingHelloIntro
+        let wasAlreadyPeeking = state.isPeeking
+        if canPeek && !wasAlreadyPeeking {
+            state.cancelScheduledPeek()
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                state.isPeeking = true
+                state.isPassiveMenuPreview = true
+            }
+        } else if canPeek {
+            state.cancelScheduledPeek()
+            state.isPassiveMenuPreview = true
+        }
+
+        if let hiddenModule = newlyHidden {
+            // 1. Keep icon visible & highlighted with its glow color
+            tempVisibleBarModule = hiddenModule
+            showingBarModule = nil
+            isEnteringShowingModule = false
+            highlightedBarModule = hiddenModule
+
+            barTransitionTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.55))
+                guard !Task.isCancelled else { return }
+
+                // 2. Animate icon disappearing (scale + fade out)
+                withAnimation(.easeIn(duration: 0.30)) {
+                    isHidingTempModule = true
+                }
+                try? await Task.sleep(for: .seconds(0.32))
+                guard !Task.isCancelled else { return }
+
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                    tempVisibleBarModule = nil
+                    highlightedBarModule = nil
+                    isHidingTempModule = false
+                }
+
+                // 3. Wait 5 seconds then hide the preview menu
+                try? await Task.sleep(for: .seconds(5.0))
+                guard !Task.isCancelled else { return }
+                if canPeek && state.isPeeking && !state.isExpanded {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        state.isPeeking = false
+                        state.isPassiveMenuPreview = false
+                    }
+                }
+            }
+        } else if let shownModule = newlyShown {
+            // Show: open preview first, then smoothly pop the icon in highlighted with its glow color
+            tempVisibleBarModule = nil
+            showingBarModule = shownModule
+            isEnteringShowingModule = true
+            highlightedBarModule = shownModule
+
+            barTransitionTask = Task { @MainActor in
+                // If preview was just opening, let it settle first; otherwise transition quickly without blinking
+                let waitMs = wasAlreadyPeeking ? 120 : 420
+                try? await Task.sleep(for: .milliseconds(waitMs))
+                guard !Task.isCancelled else { return }
+
+                // Animate the module icon smoothly appearing with its glow highlight
+                withAnimation(.spring(response: 0.40, dampingFraction: 0.76)) {
+                    isEnteringShowingModule = false
+                }
+
+                // Wait 5 seconds then clear highlight & hide preview menu
+                try? await Task.sleep(for: .seconds(5.0))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.25)) {
+                    highlightedBarModule = nil
+                    showingBarModule = nil
+                }
+                if canPeek && state.isPeeking && !state.isExpanded {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        state.isPeeking = false
+                        state.isPassiveMenuPreview = false
+                    }
+                }
+            }
+        }
+    }
+
+    private func triggerGlowPreview(color: Color? = nil) {
         guard settings.showNotchShadowGlow else { return }
         glowPreviewTask?.cancel()
-        isPreviewingGlow = true
+        previewGlowColorOverride = color
+        state.isPreviewingGlow = true
         updateGlowPulseState()
         glowPreviewTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(5.0))
             guard !Task.isCancelled else { return }
-            isPreviewingGlow = false
+            state.isPreviewingGlow = false
+            previewGlowColorOverride = nil
             updateGlowPulseState()
+        }
+    }
+
+    private func triggerModuleGlowPreview(module: NotchModule, color: Color, timerMode: TimerMode? = nil) {
+        guard !state.isHiddenForFullscreen, !state.isPlayingHelloIntro else { return }
+        let wasExpanded = state.isExpanded
+        if let timerMode {
+            timersStore.mode = timerMode
+        }
+        withAnimation(settings.notchAnimationStyle.animation(duration: settings.notchAnimationDuration)) {
+            state.expand(module: module)
+        }
+
+        if wasExpanded {
+            state.scheduleHoverCollapse(delay: 5.0)
+            triggerGlowPreview(color: color)
+        } else {
+            // Wait for the notch expand animation to finish first, then turn on the glow preview cleanly.
+            let expandDelay = max(0.22, settings.notchAnimationDuration)
+            state.scheduleHoverCollapse(delay: 5.0 + expandDelay)
+            glowPreviewTask?.cancel()
+            glowPreviewTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(expandDelay))
+                guard !Task.isCancelled, state.isExpanded else { return }
+                triggerGlowPreview(color: color)
+            }
         }
     }
 
@@ -889,7 +1112,7 @@ struct NotchShellView: View {
     }
 
     private var isAnyGlowActive: Bool {
-        isHelloGlowActive || isPreviewingGlow || isModuleAlertGlowActive
+        isHelloGlowActive || state.isPreviewingGlow || isModuleAlertGlowActive
     }
 
     private func activeGlowModule() -> NotchModule? {
@@ -902,6 +1125,10 @@ struct NotchShellView: View {
     }
 
     private func ensureActiveModuleEnabled() {
+        // Allow a background-only module to remain open while its glow alert is active.
+        if activeGlowModule() == state.activeModule {
+            return
+        }
         guard !enabledModules.contains(state.activeModule),
               let first = enabledModules.first else { return }
         state.activeModule = first
@@ -953,13 +1180,13 @@ struct NotchShellView: View {
                 OrbitGlowBorderView(
                     shape: shape,
                     color: activeGlowBaseColor,
-                    maskTopEdge: state.metrics.hasPhysicalNotch
+                    maskTopEdge: shouldMaskTopGlowEdge
                 )
             case .shimmer:
                 ShimmerGlowBorderView(
                     shape: shape,
                     color: activeGlowBaseColor,
-                    maskTopEdge: state.metrics.hasPhysicalNotch
+                    maskTopEdge: shouldMaskTopGlowEdge
                 )
             case .pulse, .doublePulse, .staticGlow:
                 EmptyView()
@@ -971,8 +1198,8 @@ struct NotchShellView: View {
         if isHelloGlowActive {
             return .white
         }
-        if isPreviewingGlow {
-            return settings.accentColor.color
+        if state.isPreviewingGlow {
+            return previewGlowColorOverride ?? settings.accentColor.color
         }
         if isHydrationGlowActive {
             return settings.hydrationGlowColor.color
@@ -1203,7 +1430,7 @@ struct NotchShellView: View {
             if state.metrics.hasPhysicalNotch {
                 let layout = NotchLayout.computeWingLayout(
                     enabledModules: enabledModules,
-                    preferredLeftCount: settings.leftMenuCount,
+                    preferredLeftCount: effectiveLeftCount,
                     physicalNotchWidth: state.metrics.collapsedSize.width,
                     minimumExpandedWidth: AppSettings.defaultExpandedSize.width,
                     screenWidth: state.metrics.screenFrame.width
@@ -1291,6 +1518,11 @@ struct NotchShellView: View {
 
     private func moduleNavButton(for module: NotchModule, compact: Bool) -> some View {
         let isActive = state.isExpanded && state.activeModule == module
+        let isHighlighted = highlightedBarModule == module
+        let isAnimatingOut = isHidingTempModule && tempVisibleBarModule == module
+        let isAnimatingIn = isEnteringShowingModule && showingBarModule == module
+        let highlightColor = glowColor(for: module)
+
         return Button {
             if state.isExpanded {
                 withAnimation(.easeInOut(duration: 0.16)) {
@@ -1314,11 +1546,14 @@ struct NotchShellView: View {
             .padding(.vertical, compact ? 4 : 5)
         }
         .buttonStyle(HoverCapsuleButtonStyle(
-            normalBackground: isActive ? Color.primary.opacity(0.14) : Color.clear,
-            hoverBackground: isActive ? Color.primary.opacity(0.20) : Color.primary.opacity(0.09),
-            normalForeground: isActive ? .primary : .primary.opacity(0.68),
-            hoverForeground: .primary
+            normalBackground: isHighlighted ? highlightColor.opacity(0.28) : (isActive ? Color.primary.opacity(0.14) : Color.clear),
+            hoverBackground: isHighlighted ? highlightColor.opacity(0.36) : (isActive ? Color.primary.opacity(0.20) : Color.primary.opacity(0.09)),
+            normalForeground: isHighlighted ? highlightColor : (isActive ? .primary : .primary.opacity(0.68)),
+            hoverForeground: isHighlighted ? highlightColor : .primary
         ))
+        .shadow(color: isHighlighted ? highlightColor.opacity(0.75) : .clear, radius: isHighlighted ? 8 : 0)
+        .scaleEffect((isAnimatingOut || isAnimatingIn) ? 0.2 : 1.0)
+        .opacity((isAnimatingOut || isAnimatingIn) ? 0.0 : 1.0)
         .help(module.title)
     }
 

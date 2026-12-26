@@ -1,4 +1,5 @@
 import AVFoundation
+import ServiceManagement
 import SwiftUI
 import UserNotifications
 
@@ -10,6 +11,7 @@ struct PermissionsPreferencesView: View {
             VStack(spacing: 12) {
                 PermissionCardView(kind: .camera)
                 PermissionCardView(kind: .notifications)
+                PermissionCardView(kind: .loginItems)
 
                 HStack(alignment: .top, spacing: 14) {
                     ZStack {
@@ -77,6 +79,7 @@ struct PermissionCardView: View {
     enum Kind {
         case camera
         case notifications
+        case loginItems
     }
 
     let kind: Kind
@@ -84,27 +87,49 @@ struct PermissionCardView: View {
     @ObservedObject private var permissions = PermissionsManager.shared
 
     private var icon: String {
-        kind == .camera ? "camera" : "bell"
+        switch kind {
+        case .camera: return "camera"
+        case .notifications: return "bell"
+        case .loginItems: return "power"
+        }
     }
 
     private var title: String {
-        kind == .camera ? "Camera" : "Notifications"
+        switch kind {
+        case .camera: return "Camera"
+        case .notifications: return "Notifications"
+        case .loginItems: return "Launch at Login"
+        }
     }
 
     private var description: String {
-        kind == .camera
-            ? "Mirror only · strictly on-demand, never auto-starts."
-            : "Timers, Prayer Times, Hydration, Caffeine & Battery alerts."
+        switch kind {
+        case .camera:
+            return "Mirror only · strictly on-demand, never auto-starts."
+        case .notifications:
+            return "Timers, Prayer Times, Hydration, Caffeine & Battery alerts."
+        case .loginItems:
+            return "Optional · automatically start Hello Notch when you sign in."
+        }
     }
 
     private var tutorialText: String {
-        kind == .camera
-            ? "System Settings › Privacy & Security › Camera › Hello Notch"
-            : "System Settings › Notifications › Hello Notch › Allow"
+        switch kind {
+        case .camera:
+            return "System Settings › Privacy & Security › Camera › Hello Notch"
+        case .notifications:
+            return "System Settings › Notifications › Hello Notch › Allow"
+        case .loginItems:
+            return "System Settings › General › Login Items & Extensions › Hello Notch"
+        }
     }
 
     private var isGranted: Bool {
-        kind == .camera ? permissions.isCameraGranted : permissions.isNotificationsGranted
+        switch kind {
+        case .camera: return permissions.isCameraGranted
+        case .notifications: return permissions.isNotificationsGranted
+        case .loginItems: return permissions.isLoginItemEnabled
+        }
     }
 
     private var statusText: String {
@@ -121,6 +146,12 @@ struct PermissionCardView: View {
             case .notDetermined: return "Optional"
             @unknown default: return "Optional"
             }
+        case .loginItems:
+            switch permissions.loginItemStatus {
+            case .enabled: return "Granted"
+            case .requiresApproval: return "Not Granted"
+            default: return "Optional"
+            }
         }
     }
 
@@ -132,6 +163,12 @@ struct PermissionCardView: View {
             switch permissions.notificationStatus {
             case .authorized, .provisional: return .green
             case .denied: return .orange
+            default: return .secondary
+            }
+        case .loginItems:
+            switch permissions.loginItemStatus {
+            case .enabled: return .green
+            case .requiresApproval: return .orange
             default: return .secondary
             }
         }
@@ -151,6 +188,12 @@ struct PermissionCardView: View {
             case .notDetermined: return "Request"
             default: return "Open Settings"
             }
+        case .loginItems:
+            switch permissions.loginItemStatus {
+            case .enabled: return nil
+            case .requiresApproval: return "Open Settings"
+            default: return "Request"
+            }
         }
     }
 
@@ -168,13 +211,21 @@ struct PermissionCardView: View {
             } else {
                 permissions.openNotificationsSettings()
             }
+        case .loginItems:
+            if permissions.loginItemStatus == .requiresApproval {
+                permissions.openLoginItemsSettings()
+            } else {
+                permissions.requestLoginItem()
+            }
         }
     }
 
     private var compactSubtitle: String {
-        kind == .camera
-            ? "On-demand · never auto-starts"
-            : "Alert notifications enabled"
+        switch kind {
+        case .camera: return "On-demand · never auto-starts"
+        case .notifications: return "Alert notifications enabled"
+        case .loginItems: return "Starts automatically on sign in"
+        }
     }
 
     var body: some View {

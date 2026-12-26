@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Combine
+import ServiceManagement
 import SwiftUI
 import UserNotifications
 
@@ -9,6 +10,7 @@ final class PermissionsManager: ObservableObject {
 
     @Published private(set) var cameraStatus: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
     @Published private(set) var notificationStatus: UNAuthorizationStatus = .notDetermined
+    @Published private(set) var loginItemStatus: SMAppService.Status = SMAppService.mainApp.status
 
     private var activeObserver: NSObjectProtocol?
 
@@ -26,6 +28,14 @@ final class PermissionsManager: ObservableObject {
 
     var isNotificationsNotDetermined: Bool {
         notificationStatus == .notDetermined
+    }
+
+    var isLoginItemEnabled: Bool {
+        loginItemStatus == .enabled
+    }
+
+    var isLoginItemRequiresApproval: Bool {
+        loginItemStatus == .requiresApproval
     }
 
     private init() {
@@ -48,11 +58,14 @@ final class PermissionsManager: ObservableObject {
     /// Reads current permission states without triggering any macOS dialogs.
     func refresh() {
         let cam = AVCaptureDevice.authorizationStatus(for: .video)
+        let login = SMAppService.mainApp.status
         if Thread.isMainThread {
             cameraStatus = cam
+            loginItemStatus = login
         } else {
             DispatchQueue.main.async {
                 self.cameraStatus = cam
+                self.loginItemStatus = login
             }
         }
 
@@ -121,7 +134,26 @@ final class PermissionsManager: ObservableObject {
         }
     }
 
+    func requestLoginItem() {
+        do {
+            try SMAppService.mainApp.register()
+        } catch {
+            // If macOS blocks registration (e.g. not in /Applications or requires approval), open Login Items settings.
+            openLoginItemsSettings()
+        }
+        refresh()
+    }
+
+    func unregisterLoginItem() {
+        try? SMAppService.mainApp.unregister()
+        refresh()
+    }
+
     // MARK: - System Settings Deep Links
+
+    func openLoginItemsSettings() {
+        SMAppService.openSystemSettingsLoginItems()
+    }
 
     func openCameraSettings() {
         openURL("x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")

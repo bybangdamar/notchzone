@@ -92,6 +92,10 @@ struct ClipboardModulePreferencesView: View {
             Section("Module") {
                 Toggle("Enable Clipboard", isOn: $settings.enableClipboard)
                     .pointerOnHover()
+
+                if settings.enableClipboard {
+                    showInNotchBarToggle(for: .clipboard, settings: settings)
+                }
             }
 
             if settings.enableClipboard {
@@ -360,6 +364,10 @@ struct HydrationModulePreferencesView: View {
             Section("Module") {
                 Toggle("Enable Hydration", isOn: $settings.enableHydration)
                     .pointerOnHover()
+
+                if settings.enableHydration {
+                    showInNotchBarToggle(for: .hydration, settings: settings)
+                }
             }
 
             if !permissions.isNotificationsGranted {
@@ -570,6 +578,10 @@ struct PrayerTimesModulePreferencesView: View {
             Section("Module") {
                 Toggle("Enable Prayer Times", isOn: $settings.enablePrayerTimes)
                     .pointerOnHover()
+
+                if settings.enablePrayerTimes {
+                    showInNotchBarToggle(for: .prayerTimes, settings: settings)
+                }
             }
 
             if !permissions.isNotificationsGranted {
@@ -832,6 +844,18 @@ struct ModulesOrderPreferencesView: View {
         }
         .onAppear {
             loadGroups()
+            NotificationCenter.default.post(
+                name: .notchMenuOrderPreviewChanged,
+                object: nil,
+                userInfo: ["active": true]
+            )
+        }
+        .onDisappear {
+            NotificationCenter.default.post(
+                name: .notchMenuOrderPreviewChanged,
+                object: nil,
+                userInfo: ["active": false]
+            )
         }
     }
 
@@ -965,6 +989,15 @@ struct ModulesOrderPreferencesView: View {
 
             Spacer()
 
+            if settings.isEnabled(module) && !settings.isShownInNotchBar(module) {
+                Text("Hidden")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.secondary.opacity(0.16)))
+            }
+
             if module == .shelf {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 10.5, weight: .semibold))
@@ -1088,6 +1121,10 @@ struct BatteryModulePreferencesView: View {
             Section("Module") {
                 Toggle("Enable Battery", isOn: $settings.enableBattery)
                     .pointerOnHover()
+
+                if settings.enableBattery {
+                    showInNotchBarToggle(for: .battery, settings: settings)
+                }
             }
 
             if !permissions.isNotificationsGranted {
@@ -1162,6 +1199,21 @@ struct BatteryModulePreferencesView: View {
         }
         .formStyle(.grouped)
         .padding(.horizontal, 6)
+    }
+}
+
+private func showInNotchBarToggle(for module: NotchModule, settings: AppSettings) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+        Toggle("Show in Notch Bar", isOn: Binding(
+            get: { settings.isShownInNotchBar(module) },
+            set: { settings.setShownInNotchBar(module, $0) }
+        ))
+        .pointerOnHover()
+
+        Text("When off, \(module.title) keeps running in the background (alerts, reminders, or history still work) without taking up an icon in the notch bar.")
+            .font(.system(size: 11, weight: .regular))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

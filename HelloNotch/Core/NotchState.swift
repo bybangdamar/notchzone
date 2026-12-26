@@ -6,12 +6,14 @@ final class NotchState: ObservableObject {
     @Published var isExpanded: Bool = false
     @Published var isPeeking: Bool = false
     @Published var isIntroPeeking: Bool = false
+    @Published var isPassiveMenuPreview: Bool = false
     @Published var activeModule: NotchModule = .shelf
     @Published var metrics: NotchMetrics
     @Published var isDragHovering: Bool = false
     @Published var isHiddenForFullscreen: Bool = false
     @Published var isPresentingModal: Bool = false
     @Published var isTeleprompterReading: Bool = false
+    @Published var isPreviewingGlow: Bool = false
     @Published var isPlayingHelloIntro: Bool = false
     /// Exact rendered size of the collapsed notch/indicator bar, used for precise hover & click hit-testing.
     var collapsedHitSize: CGSize = .zero
@@ -49,6 +51,7 @@ final class NotchState: ObservableObject {
         cancelScheduledPeek()
         isPeeking = false
         isIntroPeeking = false
+        isPassiveMenuPreview = false
         isPlayingHelloIntro = false
         if let module {
             activeModule = module
@@ -64,6 +67,8 @@ final class NotchState: ObservableObject {
         isDragHovering = false
         isPeeking = false
         isIntroPeeking = false
+        isPassiveMenuPreview = false
+        isPreviewingGlow = false
         guard isExpanded else { return }
         isExpanded = false
     }

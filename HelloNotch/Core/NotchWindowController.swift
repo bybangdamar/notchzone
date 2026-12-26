@@ -191,6 +191,13 @@ final class NotchWindowController {
             }
             .store(in: &cancellables)
 
+        state.$isPassiveMenuPreview
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.updateMouseInteractivity()
+            }
+            .store(in: &cancellables)
+
         state.$isHiddenForFullscreen
             .receive(on: DispatchQueue.main)
             .sink { [weak self] hidden in
@@ -211,7 +218,7 @@ final class NotchWindowController {
                     guard let self else { return }
                     self.updateMetricsAndFrame()
                     self.updateFullscreenVisibility()
-                    if self.settings.openTrigger == .hoverToExpand && self.state.isPeeking {
+                    if self.settings.openTrigger == .hoverToExpand && self.state.isPeeking && !self.state.isIntroPeeking && !self.state.isPassiveMenuPreview {
                         self.state.cancelScheduledPeek()
                         self.state.isPeeking = false
                     }
@@ -221,7 +228,7 @@ final class NotchWindowController {
     }
 
     private func updateMouseInteractivity() {
-        let shouldAcceptMouse = state.isExpanded || state.isDragHovering || state.isPeeking
+        let shouldAcceptMouse = state.isExpanded || state.isDragHovering || (state.isPeeking && !state.isPassiveMenuPreview)
         if panel.ignoresMouseEvents == shouldAcceptMouse {
             panel.ignoresMouseEvents = !shouldAcceptMouse
         }
@@ -254,8 +261,8 @@ final class NotchWindowController {
         Self.effectiveExpandedSize(
             for: metrics,
             baseSize: AppSettings.defaultExpandedSize,
-            enabledModules: settings.enabledModules,
-            preferredLeftCount: settings.leftMenuCount
+            enabledModules: settings.visibleBarModules,
+            preferredLeftCount: settings.visibleLeftCount
         )
     }
 
@@ -458,9 +465,14 @@ final class NotchWindowController {
                 state.scheduleHoverCollapse(delay: 0.3)
             }
         } else if state.isPeeking {
+            if state.isPassiveMenuPreview {
+                return
+            }
             if state.isIntroPeeking {
                 let peekRect = currentPeekingScreenRect().insetBy(dx: -12, dy: -10)
                 if peekRect.contains(mouseLocation) {
+                    // User engaged with the intro peek bar -> hand off to normal peek behavior.
+                    state.isIntroPeeking = false
                     state.cancelScheduledPeekHide()
                 }
                 return
@@ -558,9 +570,12 @@ final class NotchWindowController {
                     // and any empty area (wings or center notch) expands the full notch.
                     return
                 }
-                // Clicked outside the peeking bar -> dismiss immediately
-                state.cancelScheduledPeek()
-                state.isPeeking = false
+                // Clicked outside the peeking bar -> dismiss immediately (unless pinned by passive preview)
+                if !state.isPassiveMenuPreview {
+                    state.cancelScheduledPeek()
+                    state.isPeeking = false
+                    state.isIntroPeeking = false
+                }
                 return
             }
 

@@ -21,6 +21,36 @@ enum SkinMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum NotchShapeTheme: String, CaseIterable, Identifiable, Sendable {
+    case obsidianCapsule
+    case stealthMicro
+    case cupertinoClassic
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .obsidianCapsule:
+            return "Obsidian Capsule"
+        case .stealthMicro:
+            return "Stealth Micro"
+        case .cupertinoClassic:
+            return "Cupertino Classic"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .obsidianCapsule:
+            return "Floating Dynamic Island pill detached slightly from the top bezel."
+        case .stealthMicro:
+            return "Ultra-subtle 6px concave micro fillet for a clean, minimal look."
+        case .cupertinoClassic:
+            return "Classic MacBook Pro concave ears with soft rounded bottom corners."
+        }
+    }
+}
+
 enum NotchOpenTrigger: String, CaseIterable, Identifiable, Sendable {
     case hoverToExpand
     case clickToExpand
