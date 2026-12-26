@@ -49,6 +49,7 @@ struct AirDropView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.easeOut(duration: 0.12), value: isHovered)
         .onHover { hovering in
+            guard hovering != isHovered else { return }
             isHovered = hovering
             if hovering {
                 NSCursor.pointingHand.push()

@@ -89,7 +89,6 @@ final class AppSettings: ObservableObject {
     @AppStorage("batteryFullGlowColor") var batteryFullGlowColor: GlowColorPreset = .green
     @AppStorage("batteryShowCollapsedIndicator") var batteryShowCollapsedIndicator: Bool = true
     @AppStorage("batteryShowDetailedMetrics") var batteryShowDetailedMetrics: Bool = true
-    @AppStorage("batteryShowBluetoothDevices") var batteryShowBluetoothDevices: Bool = true
     @AppStorage("batteryLowAlertEnabled") var batteryLowAlertEnabled: Bool = true
     @AppStorage("batteryLowAlertThreshold") var batteryLowAlertThreshold: Int = 20
     @AppStorage("batteryFullAlertEnabled") var batteryFullAlertEnabled: Bool = true

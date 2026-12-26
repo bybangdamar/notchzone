@@ -19,17 +19,16 @@ final class ShelfStore: ObservableObject {
     init(settings: AppSettings = .shared) {
         self.settings = settings
         self.transferMode = settings.shelfDefaultMode
+        cleanupStaleTempArchives()
         updateAutoCleanSchedule()
         self.settingsCancellable = settings.objectWillChange
-            .receive(on: DispatchQueue.main)
+            .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
             .sink { [weak self] _ in
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    if self.items.isEmpty && settings.shelfAutoResetModeWhenEmpty && self.transferMode != settings.shelfDefaultMode {
-                        self.transferMode = settings.shelfDefaultMode
-                    }
-                    self.updateAutoCleanSchedule()
+                guard let self else { return }
+                if self.items.isEmpty && settings.shelfAutoResetModeWhenEmpty && self.transferMode != settings.shelfDefaultMode {
+                    self.transferMode = settings.shelfDefaultMode
                 }
+                self.updateAutoCleanSchedule()
             }
     }
 
@@ -234,6 +233,29 @@ final class ShelfStore: ObservableObject {
             await MainActor.run {
                 if self?.zipFeedback == message {
                     self?.zipFeedback = nil
+                }
+            }
+        }
+    }
+
+    /// Removes leftover `Dropzone_*.zip` temp archives older than 24 hours on app launch.
+    private func cleanupStaleTempArchives() {
+        DispatchQueue.global(qos: .utility).async {
+            let fileManager = FileManager.default
+            let tempDir = fileManager.temporaryDirectory
+            guard let files = try? fileManager.contentsOfDirectory(
+                at: tempDir,
+                includingPropertiesForKeys: [.contentModificationDateKey],
+                options: [.skipsHiddenFiles]
+            ) else { return }
+
+            let cutoff = Date().addingTimeInterval(-86_400)
+            for url in files {
+                let name = url.lastPathComponent
+                guard name.hasPrefix("Dropzone_"), name.hasSuffix(".zip") else { continue }
+                let modDate = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                if modDate < cutoff {
+                    try? fileManager.removeItem(at: url)
                 }
             }
         }

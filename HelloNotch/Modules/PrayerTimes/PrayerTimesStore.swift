@@ -14,6 +14,10 @@ final class PrayerTimesStore: ObservableObject {
     private var tickTimer: Timer?
     private var settingsCancellable: AnyCancellable?
     private var lastCalculatedDayKey: String = ""
+    private var lastConfigSignature: String = ""
+    private var cachedTomorrowDayKey: String = ""
+    private var cachedTomorrowFajr: PrayerEntry?
+    private var currentTickInterval: TimeInterval = 0
     private var lastSentReminderKey: String = ""
     private var dismissedReminderKeys: Set<String> = []
 
@@ -53,12 +57,10 @@ final class PrayerTimesStore: ObservableObject {
         updateMonitoringState()
 
         settingsCancellable = settings.objectWillChange
-            .receive(on: DispatchQueue.main)
+            .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
             .sink { [weak self] _ in
-                DispatchQueue.main.async {
-                    self?.recalculateIfNeeded(force: true)
-                    self?.updateMonitoringState()
-                }
+                self?.recalculateIfNeeded()
+                self?.updateMonitoringState()
             }
     }
 
@@ -69,6 +71,7 @@ final class PrayerTimesStore: ObservableObject {
     func stopMonitoring() {
         tickTimer?.invalidate()
         tickTimer = nil
+        currentTickInterval = 0
     }
 
     func dismissReminder() {
@@ -90,8 +93,15 @@ final class PrayerTimesStore: ObservableObject {
         let now = Date()
         let coords = activeCoordinates
         let dayKey = Self.dayKey(for: now, timeZone: coords.timeZone)
+        let configSig = "\(settings.prayerCityID)|\(settings.prayerUseCustomCoordinates)|\(settings.prayerCustomLatitude)|\(settings.prayerCustomLongitude)|\(settings.prayerCalculationMethod.rawValue)"
 
-        if force || dayKey != lastCalculatedDayKey || todaySchedule.isEmpty {
+        if dayKey != lastCalculatedDayKey {
+            dismissedReminderKeys.removeAll()
+            cachedTomorrowDayKey = ""
+            cachedTomorrowFajr = nil
+        }
+
+        if force || dayKey != lastCalculatedDayKey || configSig != lastConfigSignature || todaySchedule.isEmpty {
             todaySchedule = PrayerTimesCalculator.calculateSchedule(
                 for: now,
                 latitude: coords.latitude,
@@ -100,9 +110,13 @@ final class PrayerTimesStore: ObservableObject {
                 method: settings.prayerCalculationMethod
             )
             lastCalculatedDayKey = dayKey
+            lastConfigSignature = configSig
+            cachedTomorrowDayKey = ""
+            cachedTomorrowFajr = nil
         }
 
         updateNextPrayerAndReminder(now: now, coords: coords)
+        updateMonitoringState()
     }
 
     private func updateMonitoringState() {
@@ -112,13 +126,27 @@ final class PrayerTimesStore: ObservableObject {
             return
         }
 
-        if tickTimer == nil {
-            // Low-frequency 30s tick for minimal CPU usage.
-            let timer = Timer(timeInterval: 30.0, repeats: true) { [weak self] _ in
+        // After Isha (when next prayer is > 90m away and tomorrow's Fajr), slow polling down to 5 minutes to save CPU/battery.
+        let now = Date()
+        let isPostIshaIdle: Bool = {
+            guard let next = nextPrayer,
+                  next.prayer == .fajr,
+                  next.date.timeIntervalSince(now) > 5400 else {
+                return false
+            }
+            return true
+        }()
+        let desiredInterval: TimeInterval = isPostIshaIdle ? 300.0 : 30.0
+
+        if tickTimer == nil || currentTickInterval != desiredInterval {
+            tickTimer?.invalidate()
+            currentTickInterval = desiredInterval
+            let timer = Timer(timeInterval: desiredInterval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.recalculateIfNeeded()
                 }
             }
+            timer.tolerance = isPostIshaIdle ? 30.0 : 5.0
             RunLoop.main.add(timer, forMode: .common)
             tickTimer = timer
         }
@@ -134,16 +162,21 @@ final class PrayerTimesStore: ObservableObject {
         if let upcoming {
             target = upcoming
         } else {
-            // After Isha: compute tomorrow's Fajr
+            // After Isha: cache tomorrow's Fajr so we don't recalculate every tick.
             let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86400)
-            let tomorrowSchedule = PrayerTimesCalculator.calculateSchedule(
-                for: tomorrow,
-                latitude: coords.latitude,
-                longitude: coords.longitude,
-                timeZone: coords.timeZone,
-                method: settings.prayerCalculationMethod
-            )
-            target = tomorrowSchedule.first(where: { $0.prayer == .fajr })
+            let tomorrowKey = Self.dayKey(for: tomorrow, timeZone: coords.timeZone)
+            if cachedTomorrowDayKey != tomorrowKey || cachedTomorrowFajr == nil {
+                let tomorrowSchedule = PrayerTimesCalculator.calculateSchedule(
+                    for: tomorrow,
+                    latitude: coords.latitude,
+                    longitude: coords.longitude,
+                    timeZone: coords.timeZone,
+                    method: settings.prayerCalculationMethod
+                )
+                cachedTomorrowDayKey = tomorrowKey
+                cachedTomorrowFajr = tomorrowSchedule.first(where: { $0.prayer == .fajr })
+            }
+            target = cachedTomorrowFajr
         }
 
         nextPrayer = target

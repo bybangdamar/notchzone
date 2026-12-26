@@ -3,7 +3,7 @@
 **Hello Notch** turns your MacBook’s notch into a fast, lightweight, and customizable productivity hub — right from the top of your screen.
 
 ![macOS 15.6+](https://img.shields.io/badge/macOS-15.6%2B-black?logo=apple)
-![Version](https://img.shields.io/badge/version-1.0.1-blue)
+![Version](https://img.shields.io/badge/version-1.0.2-blue)
 ![Offline First](https://img.shields.io/badge/privacy-offline--first-green)
 ![Updates](https://img.shields.io/badge/updates-Sparkle%202-orange)
 
@@ -29,14 +29,16 @@ The navigation bar splits dynamically around your MacBook’s physical notch and
 - **Teleprompter** — Multi-script manager (local JSON persistence, pin/unpin, inline add/edit, `Clear Unpinned`) with 10 standard **WPM** steps (`80–240 WPM`), 10 **Font Size** levels (`12–36 pt`), manual `↑`/`↓` keyboard nudging, `Space` play/pause, centered eye-line highlight, and a floating always-on-top **Pop Out** window with synced controls and saving.
 - **Mirror** — Strictly **on-demand** smooth camera preview (never auto-starts) with camera selector dropdown, horizontal flip, one-click **photo capture** (`camera.fill`) with **Scale Bounce + Flash** animation that copies to clipboard and auto-saves PNG to `~/Pictures/Hello Notch/`, floating **Pop Out** window, and a dedicated **Camera Required** permission prompt.
 - **Caffeine** — Native `IOKit.pwr_mgt` Keep Awake utility (zero extra permissions) with quick duration presets (`15m`, `30m`, `1h`, `2h`, custom `1–999m`), **Auto-disable on low battery** referencing the Battery module's Low Battery threshold, live collapsed countdown, and completion alert.
-- **Battery** — Event-driven `IOKit.ps` battery monitor with a 24-segment radial ring, full-width **Power Draw** Line Gradient Chart (`Peak` • `Avg`), `Cycles` & `Power` cards, integrated **Bluetooth device battery** bars (AirPods, mice, keyboards, trackpads), threshold-scaled time estimates, and smart Low Battery / Charge Limit alerts. Color rules automatically adapt (`< 5%` Red, `<= Low` Low Glow preset, `> Low` Full Glow preset).
+- **Battery** — Lightweight event-driven `IOKit.ps` battery monitor focused purely on your Mac's battery: 24-segment radial ring, full-width **Power Draw** Line Gradient Chart (`Peak` • `Avg`), `Cycles` & `Power` cards, threshold-scaled time estimates, and smart Low Battery / Charge Limit alerts. Color rules automatically adapt (`< 5%` Red, `<= Low` Low Glow preset, `> Low` Full Glow preset).
 
 ---
 
 ## Customization & Polish
 
 - **Compact Collapsed Notch**: Icon only on the left, detail value only on the right, dynamically sized to fit your physical notch height. Clicking an active glow reminder opens its module directly; otherwise, reopening restores your **last active tab**.
-- **Appearance & Motion**: `Dark Solid`, `Adaptive Glass`, and **`Light`** skin modes (collapsed/minimized notch stays black to match the physical bezel), `Compact` or `Spacious` sizes, **Hello Intro** with white pulsing glow followed by a 3-second menu preview peek, 5 open animation presets with 10-step duration control, border toggle, and smooth `Animatable` counting/reveal animations across Battery, Timers, Caffeine, Hydration, Prayer Times, and Clipboard.
+- **Appearance & Motion**: Choose from 3 **Notch Themes** (**`Obsidian Capsule`** floating pill, **`Stealth Micro`** 6px fillet, **`Cupertino Classic`** MacBook concave ears), `Dark Solid` / `Adaptive Glass` / **`Light`** skin modes (collapsed notch stays black), 5-step **`Notch Height`** slider (`-4px` to `+4px`), **Hello Intro** with immediate white pulsing glow (always shown first at launch) followed by a 3-second menu preview peek, **Lock Screen auto-hide** (slides cleanly upward out of view), 5 open animation presets, and smooth `Animatable` counting/reveal animations across modules.
+- **Background-Only Mode (`Show in Notch Bar`)**: Keep **Prayer Times**, **Hydration**, **Battery**, and **Clipboard** running in the background while hiding their icons from the notch bar (with smooth 5-second glow highlight hide/show animations and live **Menu Order** preview).
+- **Timers Renamed to `Focus`**: Pomodoro wording updated to **Focus** across the UI, collapsed indicator, and Preferences.
 - **Global Glow Animation & Auto-Dismiss**: Choose from 5 global glow animation styles (**`Pulse / Breathe`**, **`Orbit / Border Sweep`** with asymmetric rotating outer glow & contour stroke, **`Dual Ripple`**, **`Edge Wave / Shimmer`** sweeping right-to-left, and **`Static Glow`**) with a **5-second live preview** when changed in *Preferences → General*, **11 glow color presets** (including **`Tosca`**, **`Light`**, and **`Dark`**), and a unified global **Maximum Glow Time** (`1m–30m`).
 - **Native macOS UX & Permissions Hub**: Unified `Permissions` tab, compact inline module permission cards, pointer cursor across Preferences controls, native segmented pickers, and native macOS `.alert` confirmation dialogs.
 

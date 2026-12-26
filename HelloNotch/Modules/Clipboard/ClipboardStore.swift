@@ -59,12 +59,10 @@ final class ClipboardStore: ObservableObject {
         updateAutoCleanSchedule()
 
         settingsCancellable = settings.objectWillChange
-            .receive(on: DispatchQueue.main)
+            .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
             .sink { [weak self] _ in
-                DispatchQueue.main.async {
-                    self?.updateMonitoringState()
-                    self?.updateAutoCleanSchedule()
-                }
+                self?.updateMonitoringState()
+                self?.updateAutoCleanSchedule()
             }
     }
 
@@ -115,11 +113,11 @@ final class ClipboardStore: ObservableObject {
         copiedItemID = item.id
 
         copiedFeedbackTask?.cancel()
-        copiedFeedbackTask = Task {
+        copiedFeedbackTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.2))
             guard !Task.isCancelled else { return }
-            if copiedItemID == item.id {
-                copiedItemID = nil
+            if self?.copiedItemID == item.id {
+                self?.copiedItemID = nil
             }
         }
     }
@@ -175,12 +173,12 @@ final class ClipboardStore: ObservableObject {
         ocrFeedbackItemID = itemID
         ocrFeedbackMessage = message
         ocrFeedbackTask?.cancel()
-        ocrFeedbackTask = Task {
+        ocrFeedbackTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2.0))
             guard !Task.isCancelled else { return }
-            if self.ocrFeedbackItemID == itemID {
-                self.ocrFeedbackItemID = nil
-                self.ocrFeedbackMessage = ""
+            if self?.ocrFeedbackItemID == itemID {
+                self?.ocrFeedbackItemID = nil
+                self?.ocrFeedbackMessage = ""
             }
         }
     }
@@ -294,6 +292,7 @@ final class ClipboardStore: ObservableObject {
 
         let overflow = items.suffix(items.count - clampedLimit)
         for item in overflow {
+            jsonDetectionCache.removeValue(forKey: item.id)
             deleteImageFile(named: item.imageFileName)
         }
         items = Array(items.prefix(clampedLimit))
@@ -548,12 +547,27 @@ final class ClipboardStore: ObservableObject {
     }
 
     private func loadHistory() {
-        guard fileManager.fileExists(atPath: historyURL.path),
-              let data = try? Data(contentsOf: historyURL),
-              let decoded = try? JSONDecoder().decode([ClipboardItem].self, from: data) else {
-            return
+        if fileManager.fileExists(atPath: historyURL.path),
+           let data = try? Data(contentsOf: historyURL),
+           let decoded = try? JSONDecoder().decode([ClipboardItem].self, from: data) {
+            items = decoded
         }
-        items = decoded
+        cleanupOrphanImageFiles()
+    }
+
+    /// Removes any `.jpg` thumbnail files in `ClipboardImages/` no longer referenced by `items`.
+    private func cleanupOrphanImageFiles() {
+        let referenced = Set(items.compactMap(\.imageFileName))
+        let dir = imagesDirectory
+        DispatchQueue.global(qos: .utility).async {
+            let fm = FileManager.default
+            guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else {
+                return
+            }
+            for fileURL in files where !referenced.contains(fileURL.lastPathComponent) {
+                try? fm.removeItem(at: fileURL)
+            }
+        }
     }
 
     private func saveHistory() {

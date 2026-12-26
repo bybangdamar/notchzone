@@ -80,7 +80,6 @@ struct BatteryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             manager.refresh()
-            manager.refreshBluetoothDevices()
             revealProgress = 0
             withAnimation(.easeOut(duration: 0.7)) {
                 revealProgress = 1
@@ -91,12 +90,10 @@ struct BatteryView: View {
         }
     }
 
-    // MARK: - Left Bento Card (Segmented Ring + Integrated Bluetooth Devices)
+    // MARK: - Left Bento Card (Segmented Ring)
 
     private var primaryBatteryCard: some View {
-        let showBluetooth = settings.batteryShowBluetoothDevices && !manager.bluetoothDevices.isEmpty
-
-        return VStack(spacing: showBluetooth ? 8 : 12) {
+        VStack(spacing: 12) {
             ZStack {
                 BatterySegmentedRingView(
                     percentage: manager.percentage,
@@ -104,60 +101,21 @@ struct BatteryView: View {
                     segmentCount: 24,
                     revealProgress: revealProgress
                 )
-                .frame(width: showBluetooth ? 86 : 112, height: showBluetooth ? 86 : 112)
-                .scaleEffect(showBluetooth ? 0.77 : 1.0)
+                .frame(width: 112, height: 112)
 
                 BatteryAnimatedText(value: Double(manager.percentage) * Double(revealProgress), format: .percent)
-                    .font(.system(size: showBluetooth ? 22 : 28, weight: .bold, design: .rounded))
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.primary)
             }
 
             Text(manager.timeRemainingText)
-                .font(.system(size: showBluetooth ? 10 : 11, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.primary.opacity(0.85))
                 .lineLimit(1)
-
-            if showBluetooth {
-                Rectangle()
-                    .fill(Color.primary.opacity(0.10))
-                    .frame(height: 0.75)
-                    .padding(.vertical, 1)
-
-                VStack(spacing: 6) {
-                    ForEach(manager.bluetoothDevices.prefix(2)) { device in
-                        let devColor: Color = device.batteryPercent <= 20 ? .red : (device.batteryPercent <= 40 ? .orange : .green)
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack {
-                                Text(device.name)
-                                    .font(.system(size: 10.5, weight: .medium))
-                                    .foregroundStyle(.primary.opacity(0.92))
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                Spacer(minLength: 4)
-                                BatteryAnimatedText(value: Double(device.batteryPercent) * Double(revealProgress), format: .percent)
-                                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.primary.opacity(0.65))
-                            }
-
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule()
-                                        .fill(Color.primary.opacity(0.14))
-                                    Capsule()
-                                        .fill(devColor)
-                                        .frame(width: max(2, geo.size.width * CGFloat(device.batteryPercent) / 100.0 * revealProgress))
-                                }
-                            }
-                            .frame(height: 4)
-                        }
-                    }
-                }
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .padding(.vertical, showBluetooth ? 8 : 10)
+        .padding(.vertical, 10)
         .padding(.horizontal, 12)
         .background(bentoCardBackground)
     }

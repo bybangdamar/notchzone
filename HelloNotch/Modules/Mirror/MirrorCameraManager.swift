@@ -22,7 +22,7 @@ final class MirrorCameraManager: NSObject, ObservableObject, AVCaptureVideoDataO
 
     @Published private(set) var isPopOutOpen = false
     private let sessionQueue = DispatchQueue(label: "id.hello.notch.mirrorCamera")
-    private let ciContext = CIContext(options: nil)
+    private lazy var ciContext = CIContext(options: [.cacheIntermediates: false])
     private var isNotchMirrorActive = false
     private var videoOutput: AVCaptureVideoDataOutput?
     private var pendingCaptureMirrored: Bool?
@@ -66,7 +66,7 @@ final class MirrorCameraManager: NSObject, ObservableObject, AVCaptureVideoDataO
         try? fileManager.createDirectory(at: folderURL, withIntermediateDirectories: true)
 
         let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd_HHmmss"
+        formatter.dateFormat = "yyyy-MM-dd_HHmmss_SSS"
         let filename = "HelloNotch_Mirror_\(formatter.string(from: Date())).png"
         let fileURL = folderURL.appendingPathComponent(filename)
 

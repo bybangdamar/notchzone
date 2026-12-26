@@ -30,11 +30,9 @@ final class HydrationStore: ObservableObject {
         updateMonitoringState()
 
         settingsCancellable = settings.objectWillChange
-            .receive(on: DispatchQueue.main)
+            .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
             .sink { [weak self] _ in
-                DispatchQueue.main.async {
-                    self?.updateMonitoringState()
-                }
+                self?.updateMonitoringState()
             }
     }
 
@@ -59,8 +57,18 @@ final class HydrationStore: ObservableObject {
         glassesCount >= max(1, settings.hydrationDailyGoal)
     }
 
+    func isWithinActiveHours(at date: Date = Date()) -> Bool {
+        let hour = Calendar.current.component(.hour, from: date)
+        let startHour = settings.hydrationStartHour
+        let endHour = settings.hydrationEndHour
+        if startHour <= endHour {
+            return hour >= startHour && hour < endHour
+        }
+        return hour >= startHour || hour < endHour
+    }
+
     func isDue(at now: Date = Date()) -> Bool {
-        guard settings.enableHydration, !isGoalReached else { return false }
+        guard settings.enableHydration, !isGoalReached, isWithinActiveHours(at: now) else { return false }
         return isReminderDue || nextReminderDate.timeIntervalSince(now) <= 0
     }
 
@@ -170,16 +178,12 @@ final class HydrationStore: ObservableObject {
             return
         }
 
-        let hour = Calendar.current.component(.hour, from: Date())
-        let startHour = settings.hydrationStartHour
-        let endHour = settings.hydrationEndHour
-        let inActiveHours: Bool
-        if startHour <= endHour {
-            inActiveHours = hour >= startHour && hour < endHour
-        } else {
-            inActiveHours = hour >= startHour || hour < endHour
+        guard isWithinActiveHours(at: Date()) else {
+            if isReminderDue {
+                isReminderDue = false
+            }
+            return
         }
-        guard inActiveHours else { return }
 
         let intervalSeconds = TimeInterval(max(15, settings.hydrationIntervalMinutes) * 60)
         if Date().timeIntervalSince(lastDrinkDate) >= intervalSeconds {
@@ -199,12 +203,13 @@ final class HydrationStore: ObservableObject {
               Bundle.main.bundleURL.pathExtension == "app" else { return }
 
         let center = UNUserNotificationCenter.current()
+        let playSound = settings.hydrationNotificationSound
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = "Time to drink water"
             content.body = "Stay hydrated — log a glass in Hello Notch."
-            if self.settings.hydrationNotificationSound {
+            if playSound {
                 content.sound = .default
             }
 

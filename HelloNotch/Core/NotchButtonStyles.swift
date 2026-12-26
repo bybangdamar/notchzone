@@ -18,6 +18,7 @@ struct HoverButtonModifier: ViewModifier {
             .scaleEffect(isHovered ? hoverScale : 1.0)
             .animation(.easeOut(duration: 0.12), value: isHovered)
             .onHover { hovering in
+                guard hovering != isHovered else { return }
                 isHovered = hovering
                 if hovering {
                     NSCursor.pointingHand.push()
@@ -53,6 +54,7 @@ struct HoverCapsuleButtonStyle: ButtonStyle {
             .animation(.easeOut(duration: 0.12), value: isHovered)
             .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
             .onHover { hovering in
+                guard hovering != isHovered else { return }
                 isHovered = hovering
                 if hovering {
                     NSCursor.pointingHand.push()
@@ -85,6 +87,7 @@ struct HoverCircleIconButtonStyle: ButtonStyle {
             .animation(.easeOut(duration: 0.12), value: isHovered)
             .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
             .onHover { hovering in
+                guard hovering != isHovered else { return }
                 isHovered = hovering
                 if hovering {
                     NSCursor.pointingHand.push()
@@ -123,6 +126,7 @@ struct PointerCursorModifier: ViewModifier {
             .opacity(isHovered ? 0.92 : 1.0)
             .animation(.easeOut(duration: 0.10), value: isHovered)
             .onHover { hovering in
+                guard hovering != isHovered else { return }
                 isHovered = hovering
                 if hovering {
                     NSCursor.pointingHand.push()

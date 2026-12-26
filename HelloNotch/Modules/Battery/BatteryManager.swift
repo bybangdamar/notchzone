@@ -24,7 +24,6 @@ final class BatteryManager: ObservableObject {
     @Published private(set) var temperatureC: Double?
     @Published private(set) var wattageW: Double?
     @Published private(set) var wattageHistory: [Double] = []
-    @Published private(set) var bluetoothDevices: [BluetoothBatteryDevice] = []
 
     // Smart alert state with edge-trigger debounce
     @Published private(set) var activeAlert: BatteryAlert?
@@ -41,8 +40,6 @@ final class BatteryManager: ObservableObject {
 
     private let settings: AppSettings
     private var runLoopSource: CFRunLoopSource?
-    private var bluetoothTimer: Timer?
-    private var isRefreshingBluetooth = false
     private var settingsCancellable: AnyCancellable?
 
     var hasBattery: Bool {
@@ -59,11 +56,9 @@ final class BatteryManager: ObservableObject {
         startMonitoring()
 
         settingsCancellable = settings.objectWillChange
-            .receive(on: DispatchQueue.main)
+            .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
             .sink { [weak self] _ in
-                DispatchQueue.main.async {
-                    self?.refresh()
-                }
+                self?.refresh()
             }
     }
 
@@ -95,8 +90,6 @@ final class BatteryManager: ObservableObject {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
             runLoopSource = nil
         }
-        bluetoothTimer?.invalidate()
-        bluetoothTimer = nil
     }
 
     func refresh() {
@@ -104,37 +97,6 @@ final class BatteryManager: ObservableObject {
         readSmartBatteryMetrics()
         updateTimeRemainingText()
         evaluateAlerts()
-        updateBluetoothMonitoringState()
-    }
-
-    func refreshBluetoothDevices() {
-        guard settings.enableBattery, settings.batteryShowBluetoothDevices else {
-            bluetoothDevices = []
-            return
-        }
-        guard !isRefreshingBluetooth else { return }
-        isRefreshingBluetooth = true
-        BluetoothBatteryProvider.fetchDevices { [weak self] devices in
-            guard let self else { return }
-            self.isRefreshingBluetooth = false
-            self.bluetoothDevices = devices
-        }
-    }
-
-    private func updateBluetoothMonitoringState() {
-        if settings.enableBattery && settings.batteryShowBluetoothDevices {
-            if bluetoothTimer == nil {
-                let timer = Timer.scheduledTimer(withTimeInterval: 60.0, repeats: true) { [weak self] _ in
-                    self?.refreshBluetoothDevices()
-                }
-                timer.tolerance = 10.0
-                bluetoothTimer = timer
-            }
-        } else {
-            bluetoothTimer?.invalidate()
-            bluetoothTimer = nil
-            bluetoothDevices = []
-        }
     }
 
     // MARK: - IOKit.ps Read-Only Power Source Info
@@ -369,12 +331,13 @@ final class BatteryManager: ObservableObject {
               Bundle.main.bundleURL.pathExtension == "app" else { return }
 
         let center = UNUserNotificationCenter.current()
+        let playSound = settings.batteryNotificationSound
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = title
             content.body = body
-            if self.settings.batteryNotificationSound {
+            if playSound {
                 content.sound = .default
             }
 

@@ -30,6 +30,8 @@ final class NotchWindowController {
     private var globalMonitors: [Any] = []
     private var localMonitors: [Any] = []
     private var observers: [NSObjectProtocol] = []
+    private var distributedObservers: [NSObjectProtocol] = []
+    private var isScreenLocked = false
     private var cancellables: Set<AnyCancellable> = []
 
     init(
@@ -124,6 +126,11 @@ final class NotchWindowController {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
         }
         observers.removeAll()
+
+        for observer in distributedObservers {
+            DistributedNotificationCenter.default().removeObserver(observer)
+        }
+        distributedObservers.removeAll()
         cancellables.removeAll()
     }
 
@@ -424,6 +431,85 @@ final class NotchWindowController {
             }
         }
         observers.append(modalEndObserver)
+
+        let lockObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.screenIsLocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleScreenLocked()
+            }
+        }
+        distributedObservers.append(lockObserver)
+
+        let unlockObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.screenIsUnlocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleScreenUnlocked()
+            }
+        }
+        distributedObservers.append(unlockObserver)
+
+        let resignSessionObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.sessionDidResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleScreenLocked()
+            }
+        }
+        observers.append(resignSessionObserver)
+
+        let becomeSessionObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.sessionDidBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleScreenUnlocked()
+            }
+        }
+        observers.append(becomeSessionObserver)
+    }
+
+    private func handleScreenLocked() {
+        guard !isScreenLocked else { return }
+        isScreenLocked = true
+        state.collapse()
+        state.cancelScheduledPeek()
+        state.isPeeking = false
+        state.isIntroPeeking = false
+        state.isPassiveMenuPreview = false
+
+        // Slide cleanly upward behind the top bezel and hide so the notch never drops onto the Lock Screen.
+        var hiddenFrame = panel.frame
+        hiddenFrame.origin.y += hiddenFrame.height
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.16
+            panel.animator().setFrame(hiddenFrame, display: false)
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.isScreenLocked else { return }
+                self.panel.orderOut(nil)
+            }
+        })
+    }
+
+    private func handleScreenUnlocked() {
+        guard isScreenLocked else { return }
+        isScreenLocked = false
+        updateMetricsAndFrame()
+        updateFullscreenVisibility()
+        panel.alphaValue = 1
+        if !state.isHiddenForFullscreen {
+            panel.orderFrontRegardless()
+        }
     }
 
     private func currentCollapsedTriggerRect() -> NSRect {
