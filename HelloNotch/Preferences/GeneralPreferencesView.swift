@@ -78,13 +78,21 @@ struct GeneralPreferencesView: View {
                 }
 
                 HStack {
-                    Text("Notch Size")
-                    Spacer()
-                    PreferencesSegmentedControl(
-                        options: Array(NotchSizePreset.allCases),
-                        selection: settings.notchSize,
-                        title: \.displayName
-                    ) { settings.notchSize = $0 }
+                    Text("Notch Height")
+                        .frame(width: 140, alignment: .leading)
+                    Slider(
+                        value: Binding(
+                            get: { Double(min(5, max(1, settings.notchHeightLevel))) },
+                            set: { settings.notchHeightLevel = Int($0.rounded()) }
+                        ),
+                        in: 1...5,
+                        step: 1
+                    )
+                    let offset = (min(5, max(1, settings.notchHeightLevel)) - 3) * 2
+                    Text(offset == 0 ? "0px" : String(format: "%+dpx", offset))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
                 }
 
                 Picker("Accent Color", selection: $settings.accentColor) {

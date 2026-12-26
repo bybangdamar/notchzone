@@ -89,14 +89,20 @@ private struct DeepOceanParallaxBackground: View, Animatable {
         return Color(nsColor: mixed)
     }
 
+    private func tintedColor(mixWhite: CGFloat) -> Color {
+        let base = NSColor(baseColor).usingColorSpace(.sRGB) ?? NSColor.cyan
+        let mixed = base.blended(withFraction: mixWhite, of: .white) ?? base
+        return Color(nsColor: mixed)
+    }
+
     var body: some View {
         let clamped = max(0.0, min(1.0, progress))
         let animatedLevel = CGFloat(0.12 + clamped * 0.78)
-        let backWaveColor = shadedColor(mixBlack: 0.62)
-        let midWaveColor = shadedColor(mixBlack: 0.34)
-        let frontWaveColor = baseColor
-        let midGradientColor = shadedColor(mixBlack: 0.36)
-        let deepGradientColor = shadedColor(mixBlack: 0.72)
+        let backWaveColor = shadedColor(mixBlack: 0.72)
+        let midWaveColor = shadedColor(mixBlack: 0.44)
+        let frontWaveColor = tintedColor(mixWhite: 0.22)
+        let midGradientColor = shadedColor(mixBlack: 0.24)
+        let deepGradientColor = shadedColor(mixBlack: 0.70)
 
         TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate

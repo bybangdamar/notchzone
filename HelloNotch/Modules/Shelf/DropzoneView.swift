@@ -23,7 +23,7 @@ struct DropzoneView: View {
                         settings: settings,
                         notchState: notchState
                     )
-                    .frame(width: settings.notchSize == .spacious ? 195 : 165)
+                    .frame(width: 165)
                     .frame(maxHeight: .infinity)
                 }
             }

@@ -272,7 +272,7 @@ struct NotchShellView: View {
     @State private var glowAutoDismissTask: Task<Void, Never>?
 
     private var expandedSize: CGSize {
-        let base = settings.notchSize.expandedSize
+        let base = AppSettings.defaultExpandedSize
         let extraTop: CGFloat = state.metrics.hasPhysicalNotch ? state.metrics.topSafeHeight : 0
         if state.metrics.hasPhysicalNotch {
             let layout = NotchLayout.computeWingLayout(
@@ -359,7 +359,7 @@ struct NotchShellView: View {
                 return CollapsedStatusInfo(
                     icon: timersStore.isBreakMode ? "chair.lounge.fill" : "timer",
                     iconColor: timersStore.isBreakMode ? .orange : settings.timersPomodoroGlowColor.color,
-                    label: timersStore.isBreakMode ? "Break" : "Pomodoro",
+                    label: timersStore.isBreakMode ? "Break" : "Focus",
                     value: timersStore.formattedRemaining,
                     valueColor: whiteText
                 )
@@ -480,12 +480,12 @@ struct NotchShellView: View {
                 }
             }
         }
-        let collapsedHeight = state.metrics.collapsedSize.height + (state.metrics.hasPhysicalNotch ? 3 : 4)
+        let collapsedHeight = max(24, state.metrics.collapsedSize.height + (state.metrics.hasPhysicalNotch ? 3 : 4) + settings.notchHeightOffset)
         return CGSize(width: width, height: collapsedHeight)
     }
 
     private var peekSize: CGSize {
-        let base = settings.notchSize.expandedSize
+        let base = AppSettings.defaultExpandedSize
         if state.metrics.hasPhysicalNotch {
             let layout = NotchLayout.computeWingLayout(
                 enabledModules: enabledModules,
@@ -494,10 +494,10 @@ struct NotchShellView: View {
                 minimumExpandedWidth: base.width,
                 screenWidth: state.metrics.screenFrame.width
             )
-            let height = max(state.metrics.topSafeHeight, state.metrics.collapsedSize.height) + 3
+            let height = max(24, max(state.metrics.topSafeHeight, state.metrics.collapsedSize.height) + 3 + settings.notchHeightOffset)
             return CGSize(width: max(base.width, layout.totalBarWidth), height: height)
         }
-        return CGSize(width: base.width, height: 45)
+        return CGSize(width: base.width, height: max(32, 45 + settings.notchHeightOffset))
     }
 
     private var helloIntroSize: CGSize {
@@ -678,7 +678,7 @@ struct NotchShellView: View {
                 settings.notchAnimationStyle.animation(duration: settings.notchAnimationDuration),
                 value: shellPhase
             )
-            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: settings.notchSize)
+            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: settings.notchHeightLevel)
             .animation(.spring(response: 0.32, dampingFraction: 0.82), value: enabledModules.count)
             .animation(.spring(response: 0.32, dampingFraction: 0.82), value: settings.leftMenuCount)
             .animation(.easeInOut(duration: 0.25), value: timersStore.isAnyTimerRunning)
@@ -1205,7 +1205,7 @@ struct NotchShellView: View {
                     enabledModules: enabledModules,
                     preferredLeftCount: settings.leftMenuCount,
                     physicalNotchWidth: state.metrics.collapsedSize.width,
-                    minimumExpandedWidth: settings.notchSize.expandedSize.width,
+                    minimumExpandedWidth: AppSettings.defaultExpandedSize.width,
                     screenWidth: state.metrics.screenFrame.width
                 )
 

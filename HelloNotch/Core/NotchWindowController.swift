@@ -69,7 +69,7 @@ final class NotchWindowController {
 
         let initialFrame = NotchGeometry.panelFrame(
             for: state.metrics,
-            expandedSize: Self.effectiveExpandedSize(for: state.metrics, baseSize: settings.notchSize.expandedSize)
+            expandedSize: Self.effectiveExpandedSize(for: state.metrics, baseSize: AppSettings.defaultExpandedSize)
         )
 
         self.panel = NotchPanel(
@@ -253,7 +253,7 @@ final class NotchWindowController {
     private func effectiveExpandedSize(for metrics: NotchMetrics) -> CGSize {
         Self.effectiveExpandedSize(
             for: metrics,
-            baseSize: settings.notchSize.expandedSize,
+            baseSize: AppSettings.defaultExpandedSize,
             enabledModules: settings.enabledModules,
             preferredLeftCount: settings.leftMenuCount
         )

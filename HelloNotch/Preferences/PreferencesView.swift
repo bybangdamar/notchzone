@@ -96,7 +96,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .clipboard:
             return "Local clipboard history, filters, and retention limits"
         case .timers:
-            return "Pomodoro cycles, custom countdown, and stopwatch"
+            return "Focus cycles, custom countdown, and stopwatch"
         case .hydration:
             return "Daily water goal, schedule, and gentle reminders"
         case .mirror:

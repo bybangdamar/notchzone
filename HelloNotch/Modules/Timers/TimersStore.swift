@@ -13,7 +13,7 @@ enum TimerMode: String, CaseIterable, Identifiable, Sendable {
     var displayName: String {
         switch self {
         case .pomodoro:
-            return "Pomodoro"
+            return "Focus"
         case .timer:
             return "Timer"
         case .stopwatch:
@@ -399,7 +399,7 @@ final class TimersStore: ObservableObject {
                 sendCompletionNotification(
                     title: wasBreakMode ? "Break Complete" : "Time to Break",
                     body: wasBreakMode
-                        ? "Ready to start your next Pomodoro session."
+                        ? "Ready to start your next Focus session."
                         : "Great work! Take a short break."
                 )
             } else {

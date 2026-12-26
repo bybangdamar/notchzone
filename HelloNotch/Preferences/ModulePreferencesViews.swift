@@ -265,7 +265,7 @@ struct TimersModulePreferencesView: View {
                         ) { settings.timersBreakMinutes = $0 }
                     }
 
-                    moduleHintText("Switch seamlessly between Pomodoro, one-shot Timer, and Stopwatch modes inside the Timers tab.")
+                    moduleHintText("Switch seamlessly between Focus, one-shot Timer, and Stopwatch modes inside the Timers tab.")
                 }
 
                 Section("Notifications & Display") {
@@ -277,7 +277,7 @@ struct TimersModulePreferencesView: View {
                     Toggle("Show Glow on Reminder", isOn: $settings.timersShowNotchGlow)
                         .pointerOnHover()
                     if settings.timersShowNotchGlow {
-                        glowColorPicker("Pomodoro Glow", selection: $settings.timersPomodoroGlowColor)
+                        glowColorPicker("Focus Glow", selection: $settings.timersPomodoroGlowColor)
                         glowColorPicker("Timer Glow", selection: $settings.timersCountdownGlowColor)
                         glowColorPicker("Stopwatch Glow", selection: $settings.timersStopwatchGlowColor)
                     }

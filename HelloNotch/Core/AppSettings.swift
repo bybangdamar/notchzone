@@ -12,7 +12,15 @@ final class AppSettings: ObservableObject {
 
     // MARK: - Appearance
     @AppStorage("skinMode") var skinMode: SkinMode = .darkSolid
-    @AppStorage("notchSize") var notchSize: NotchSizePreset = .compact
+    @AppStorage("notchHeightLevel") var notchHeightLevel: Int = 3
+
+    /// Base expanded notch size (width auto-expands dynamically to fit enabled modules).
+    static let defaultExpandedSize = CGSize(width: 560, height: 226)
+
+    /// Vertical height adjustment applied to minimize and preview menu (-4, -2, 0, +2, +4 pt).
+    var notchHeightOffset: CGFloat {
+        CGFloat((min(5, max(1, notchHeightLevel)) - 3) * 2)
+    }
     @AppStorage("accentColor") var accentColor: AccentColorPreset = .system
     @AppStorage("showNotchBorder") var showNotchBorder: Bool = true
     @AppStorage("showNotchShadowGlow") var showNotchShadowGlow: Bool = true

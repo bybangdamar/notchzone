@@ -21,31 +21,6 @@ enum SkinMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum NotchSizePreset: String, CaseIterable, Identifiable, Sendable {
-    case compact
-    case spacious
-
-    var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .compact:
-            return "Compact"
-        case .spacious:
-            return "Spacious"
-        }
-    }
-
-    var expandedSize: CGSize {
-        switch self {
-        case .compact:
-            return CGSize(width: 560, height: 226)
-        case .spacious:
-            return CGSize(width: 660, height: 280)
-        }
-    }
-}
-
 enum NotchOpenTrigger: String, CaseIterable, Identifiable, Sendable {
     case hoverToExpand
     case clickToExpand

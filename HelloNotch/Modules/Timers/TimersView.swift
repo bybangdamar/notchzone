@@ -167,7 +167,7 @@ struct TimersView: View {
                             .foregroundStyle(.primary)
 
                         (
-                            Text("Pomodoro complete — recharge for ")
+                            Text("Focus complete — recharge for ")
                                 .foregroundStyle(.primary.opacity(0.60))
                             + Text("\(breakChoice)m")
                                 .foregroundStyle(breakTint)
